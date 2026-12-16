@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automoción LS - Control de Taller & Ganancias RP</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Chakra Petch (estilo automotriz/gaming) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Chakra Petch', 'sans-serif'],
+                    },
+                    colors: {
+                        garage: {
+                            950: '#09090b',
+                            900: '#121215',
+                            800: '#1c1c21',
+                            700: '#27272e',
+                            600: '#383842',
+                        },
+                        amber: {
+                            450: '#f59e0b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Personalización de scrollbar para estética oscura */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121215;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272e;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f59e0b;
+        }
+        .toast-enter {
+            animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes slideIn {
+            from {
+                transform: translateY(100%) scale(0.95);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body class="bg-garage-950 text-zinc-100 min-h-screen flex flex-col antialiased selection:bg-amber-500 selection:text-zinc-950">
+
+    <!-- Notificaciones Flotantes (Toast) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Barra Superior / Header -->
+    <header class="bg-garage-900/90 backdrop-blur-md border-b border-garage-700 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-zinc-950">
+                    <i data-lucide="wrench" class="w-6 h-6 stroke-[2.5]"></i>
+                </div>
+                <div>
+                    <h1 class="font-display font-bold text-lg sm:text-xl tracking-wide text-white uppercase flex items-center gap-2">
+                        Automoción <span class="text-amber-500">LS</span>
+                    </h1>
+                    <p class="text-xs text-zinc-400 hidden sm:block">Control de Taller & Ganancias RP</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="openBackupModal()" class="p-2.5 text-zinc-400 hover:text-white bg-garage-800 hover:bg-garage-700 rounded-xl border border-garage-700 transition flex items-center gap-2 text-xs font-medium" title="Respaldo y Opciones">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Ajustes / Respaldo</span>
+                </button>
+                <button onclick="confirmNewShift()" class="px-3 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span>Nuevo Turno</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Panel Resumen (KPIs en tiempo real) -->
+        <section aria-label="Resumen Financiero" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Ganancia Neta Real -->
+            <div class="bg-garage-900 border border-emerald-500/30 rounded-2xl p-5 relative overflow-hidden shadow-lg">
+                <div class="absolute -right-4 -top-4 w-24 h-24 bg-emerald-500/10 rounded-full blur-xl"></div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Ganancia Neta Real</span>
+                    <div class="p-2 bg-emerald-500/10 rounded-lg text-emerald-400">
+                        <i data-lucide="trending-up" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div id="kpi-net-profit" class="font-display text-3xl font-bold text-emerald-400 tracking-tight">$0</div>
+                <p id="kpi-profit-margin" class="text-xs text-zinc-400 mt-1">Margen s/ material usado: $0</p>
+            </div>
+
+            <!-- Ingresos Brutos -->
+            <div class="bg-garage-900 border border-garage-700 rounded-2xl p-5 shadow-lg">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Ingresos Brutos</span>
+                    <div class="p-2 bg-amber-500/10 rounded-lg text-amber-400">
+                        <i data-lucide="dollar-sign" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div id="kpi-gross-income" class="font-display text-3xl font-bold text-white tracking-tight">$0</div>
+                <p id="kpi-jobs-count" class="text-xs text-zinc-400 mt-1">0 servicios realizados</p>
+            </div>
+
+            <!-- Gastos en Materiales -->
+            <div class="bg-garage-900 border border-garage-700 rounded-2xl p-5 shadow-lg">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Inversión Materiales</span>
+                    <div class="p-2 bg-rose-500/10 rounded-lg text-rose-400">
+                        <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div id="kpi-expenses" class="font-display text-3xl font-bold text-rose-400 tracking-tight">$0</div>
+                <p id="kpi-unit-cost-label" class="text-xs text-zinc-400 mt-1">Costo por caja: $1.000</p>
+            </div>
+
+            <!-- Stock de Cajas de Herramientas -->
+            <div id="stock-card" class="bg-garage-900 border border-garage-700 rounded-2xl p-5 shadow-lg transition-colors">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Cajas Disponibles</span>
+                    <div class="p-2 bg-sky-500/10 rounded-lg text-sky-400">
+                        <i data-lucide="briefcase" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="kpi-stock" class="font-display text-3xl font-bold text-white tracking-tight">5</span>
+                    <span class="text-sm text-zinc-400 font-medium">cajas</span>
+                </div>
+                <p id="kpi-stock-status" class="text-xs text-sky-400 mt-1">Listas para reparaciones</p>
+            </div>
+        </section>
+
+        <!-- Grid Principal: Lista de Precios Editable + Control de Inventario e Historial -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- COLUMNA IZQUIERDA (7 cols): Lista de Precios Editable y Acciones Rápidas -->
+            <section class="lg:col-span-7 bg-garage-900 border border-garage-700 rounded-2xl overflow-hidden shadow-xl">
+                <div class="p-5 border-b border-garage-700 flex flex-wrap items-center justify-between gap-3 bg-garage-800/40">
+                    <div>
+                        <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
+                            <i data-lucide="clipboard-list" class="w-5 h-5 text-amber-500"></i>
+                            Lista de Precios & Servicios
+                        </h2>
+                        <p class="text-xs text-zinc-400 mt-0.5">Consulta tarifas en rol, edita precios o registra un trabajo con 1 clic.</p>
+                    </div>
+                    <button onclick="openServiceModal()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl transition flex items-center gap-1.5 shadow-lg shadow-amber-500/10">
+                        <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                        <span>Agregar Servicio</span>
+                    </button>
+                </div>
+
+                <!-- Buscador rápido en lista de precios -->
+                <div class="px-5 pt-4">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="service-search" oninput="renderServices()" placeholder="Buscar servicio rápido (ej. Auto, Camioneta, Tuning)..." class="w-full bg-garage-950 border border-garage-700 focus:border-amber-500 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-zinc-500 outline-none transition">
+                    </div>
+                </div>
+
+                <!-- Contenedor de Tarjetas de Servicios -->
+                <div id="services-list" class="p-5 space-y-3">
+                    <!-- Se llena dinámicamente con JS -->
+                </div>
+            </section>
+
+            <!-- COLUMNA DERECHA (5 cols): Control de Cajas de Herramientas e Historial -->
+            <div class="lg:col-span-5 space-y-6">
+
+                <!-- Módulo de Control de Cajas de Herramientas -->
+                <section class="bg-garage-900 border border-garage-700 rounded-2xl overflow-hidden shadow-xl">
+                    <div class="p-5 border-b border-garage-700 flex items-center justify-between bg-garage-800/40">
+                        <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
+                            <i data-lucide="package" class="w-5 h-5 text-sky-400"></i>
+                            Cajas de Herramientas
+                        </h2>
+                        <button onclick="openPackConfigModal()" class="text-xs text-zinc-400 hover:text-amber-400 flex items-center gap-1 transition py-1 px-2 rounded-lg hover:bg-garage-800">
+                            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+                            <span>Configurar Pack</span>
+                        </button>
+                    </div>
+
+                    <div class="p-5 space-y-4">
+                        <!-- Info actual del pack de la org -->
+                        <div class="bg-garage-950 border border-garage-700/80 rounded-xl p-3.5 flex items-center justify-between">
+                            <div>
+                                <span class="text-xs text-zinc-400 block">Tarifa de la Org (Pack)</span>
+                                <span id="pack-summary-text" class="text-sm font-semibold text-white">5 cajas por $5.000</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs text-zinc-400 block">Costo Unitario</span>
+                                <span id="pack-unit-text" class="text-sm font-bold text-amber-400">$1.000 / caja</span>
+                            </div>
+                        </div>
+
+                        <!-- Botones de Reposición Rápida -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button onclick="buyPackDefault()" class="p-3 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 rounded-xl font-semibold text-xs transition flex items-center justify-center gap-2">
+                                <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                                <span id="btn-buy-pack-label">+5 Cajas ($5.000)</span>
+                            </button>
+                            <button onclick="openCustomStockModal()" class="p-3 bg-garage-800 hover:bg-garage-700 border border-garage-600 text-zinc-200 rounded-xl font-semibold text-xs transition flex items-center justify-center gap-2">
+                                <i data-lucide="plus-circle" class="w-4 h-4 text-zinc-400"></i>
+                                <span>Compra / Ajuste Manual</span>
+                            </button>
+                        </div>
+
+                        <!-- Ajuste manual rápido +/- sin registrar gasto (por si regalaron o ajustaron inventario) -->
+                        <div class="flex items-center justify-between pt-2 border-t border-garage-800 text-xs text-zinc-400">
+                            <span>Ajuste rápido de inventario (sin gasto):</span>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="adjustStockOnly(-1)" class="w-7 h-7 rounded-lg bg-garage-800 hover:bg-garage-700 border border-garage-700 text-white font-bold flex items-center justify-center transition">-1</button>
+                                <button onclick="adjustStockOnly(1)" class="w-7 h-7 rounded-lg bg-garage-800 hover:bg-garage-700 border border-garage-700 text-white font-bold flex items-center justify-center transition">+1</button>
+                            </div>
+                    <div class="p-5 border-b border-garage-700 flex items-center justify-between gap-2 bg-garage-800/40 shrink-0">
+                        <div>
+                            <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
+                                <i data-lucide="history" class="w-5 h-5 text-emerald-400"></i>
+                                Historial del Turno
+                            </h2>
+                            <p class="text-xs text-zinc-400">Trabajos cobrados y compras de cajas</p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="openQuickJobModal()" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs rounded-xl transition flex items-center gap-1 shadow-md">
+                                <i data-lucide="plus" class="w-3.5 h-3.5 stroke-[2.5]"></i>
+                                <span>Registrar Trabajo</span>
+                            </button>
+                            <span id="history-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-garage-800 text-zinc-300 border border-garage-700">0 mov.</span>
+                        </div>
+                    </div>
+
+                    <div id="history-list" class="p-4 space-y-2.5 overflow-y-auto flex-1">
+                        <!-- Se llena dinámicamente con JS -->
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer discreto -->
+    <footer class="border-t border-garage-800 py-4 px-4 text-center text-xs text-zinc-500">
+        Todos los datos se guardan automáticamente en tu navegador • Diseñado para Roleplay GTA V
+    </footer>
+
+    <!-- ==================== MODALES ==================== -->
+
+    <!-- Modal: Agregar / Editar Servicio -->
+    <div id="service-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-garage-900 border border-garage-700 rounded-2xl w-full max-w-md mx-auto p-5 sm:p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between w-full border-b border-garage-800 pb-3 mb-4 shrink-0">
+                <h3 id="service-modal-title" class="font-display text-lg font-bold text-white">Nuevo Servicio</h3>
+                <button type="button" onclick="closeModal('service-modal')" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-garage-800 transition shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="service-form" onsubmit="saveService(event)" class="flex flex-col space-y-4 w-full">
+                <input type="hidden" id="service-id">
+                
+                <div class="w-full">
+                    <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Nombre del Servicio</label>
+                    <input type="text" id="service-name" required placeholder="Ej. Reparación Auto, Camioneta, Motor..." class="w-full min-w-0 box-border bg-garage-950 border border-garage-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full">
+                    <div class="w-full min-w-0">
+                        <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Precio al Cliente ($)</label>
+                        <div class="relative w-full">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 font-bold">$</span>
+                            <input type="number" id="service-price" required min="0" step="100" placeholder="7000" class="w-full min-w-0 box-border bg-garage-950 border border-garage-700 focus:border-amber-500 rounded-xl pl-8 pr-3 py-2.5 text-sm text-white font-semibold outline-none transition">
+                        </div>
+                    </div>
+
+                    <div class="w-full min-w-0">
+                        <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Cajas que consume</label>
+                        <div class="relative w-full">
+                            <input type="number" id="service-boxes" required min="0" max="50" step="1" value="1" class="w-full min-w-0 box-border bg-garage-950 border border-garage-700 focus:border-sky-500 rounded-xl pl-3.5 pr-14 py-2.5 text-sm text-white font-semibold outline-none transition">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-zinc-500 pointer-events-none">cajas</span>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-[11px] text-zinc-400 leading-relaxed">Ej: Autos = 1 caja, Camionetas = 2 cajas, Tuning/Pintura = 0 cajas.</p>
+
+                <div class="w-full">
+                    <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Nota o Etiqueta (Opcional)</label>
+                    <input type="text" id="service-note" placeholder="Ej. Tarifa estándar, SUV / 4x4, Precio editable..." class="w-full min-w-0 box-border bg-garage-950 border border-garage-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition">
+                </div>
+
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 w-full pt-4 border-t border-garage-800">
+                    <button type="button" onclick="closeModal('service-modal')" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-garage-800 hover:bg-garage-700 text-zinc-300 text-xs font-semibold transition text-center">Cancelar</button>
+                    <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold transition text-center">Guardar Servicio</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Configurar Pack de Cajas de Herramientas -->
+    <div id="pack-config-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-garage-900 border border-garage-700 rounded-2xl w-full max-w-md mx-auto p-5 sm:p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between w-full border-b border-garage-800 pb-3 mb-4 shrink-0">
+                <h3 class="font-display text-lg font-bold text-white">Configurar Costo de Cajas</h3>
+                <button type="button" onclick="closeModal('pack-config-modal')" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-garage-800 transition shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="savePackConfig(event)" class="flex flex-col space-y-4 w-full">
+                <p class="text-xs text-zinc-400 leading-relaxed">Define cuánto te cobra tu organización por el paquete de cajas de herramientas para calcular tu ganancia neta exacta.</p>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full">
+                    <div class="w-full min-w-0">
+                        <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1.5">Cajas por Pack</label>
+                        <input type="number" id="config-pack-qty" required min="1" value="5" class="w-full min-w-0 box-border bg-garage-950 border border-garage-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold outline-none">
+                    </div>
+                    <div class="w-full min-w-0">
+                        <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1.5">Costo del Pack ($)</label>
+                        <input type="number" id="config-pack-cost" required min="0" step="100" value="5000" class="w-full min-w-0 box-border bg-garage-950 border border-garage-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold outline-none">
+                    </div>
+                </div>
+
+                <div class="bg-garage-950 p-3.5 rounded-xl border border-garage-800 text-xs text-zinc-300 flex justify-between items-center w-full">
+                    <span>Costo calculado por caja:</span>
+                    <span id="preview-unit-cost" class="font-bold text-amber-400 text-sm">$1.000</span>
+                </div>
+
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 w-full pt-4 border-t border-garage-800">
+                    <button type="button" onclick="closeModal('pack-config-modal')" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-garage-800 hover:bg-garage-700 text-zinc-300 text-xs font-semibold transition text-center">Cancelar</button>
+                    <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold transition text-center">Actualizar Tarifas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Compra Personalizada de Cajas -->
+    <div id="custom-stock-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-garage-900 border border-garage-700 rounded-2xl w-full max-w-md mx-auto p-5 sm:p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between w-full border-b border-garage-800 pb-3 mb-4 shrink-0">
+                <h3 class="font-display text-lg font-bold text-white">Comprar / Registrar Cajas</h3>
+                <button type="button" onclick="closeModal('custom-stock-modal')" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-garage-800 transition shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitCustomStock(event)" class="flex flex-col space-y-4 w-full">
+                <div class="w-full">
+                    <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1.5">Cantidad de Cajas a Sumar</label>
+                    <input type="number" id="custom-stock-qty" required min="1" value="5" oninput="updateCustomStockCostPreview()" class="w-full min-w-0 box-border bg-garage-950 border border-garage-700 focus:border-sky-500 rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold outline-none">
+                </div>
+
+                <div class="w-full">
+                    <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1.5">Monto Pagado ($)</label>
+                    <input type="number" id="custom-stock-cost" required min="0" step="100" value="5000" class="w-full min-w-0 box-border bg-garage-950 border border-garage-700 focus:border-sky-500 rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold outline-none">
+                    <p class="text-[11px] text-zinc-400 mt-1.5">Pon $0 si la org te las entregó gratis este turno.</p>
+                </div>
+
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 w-full pt-4 border-t border-garage-800">
+                    <button type="button" onclick="closeModal('custom-stock-modal')" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-garage-800 hover:bg-garage-700 text-zinc-300 text-xs font-semibold transition text-center">Cancelar</button>
+                    <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 text-xs font-bold transition text-center">Registrar Compra</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Confirmación Nuevo Turno -->
+    <div id="confirm-shift-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-garage-900 border border-garage-700 rounded-2xl w-full max-w-md mx-auto p-5 sm:p-6 shadow-2xl flex flex-col space-y-4">
+            <div class="flex items-center gap-3 text-rose-400">
+                <div class="p-2.5 bg-rose-500/10 rounded-xl shrink-0">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 class="font-display text-lg font-bold text-white">¿Iniciar Nuevo Turno?</h3>
+            </div>
+            <p class="text-sm text-zinc-300 leading-relaxed">
+                Esto pondrá en <strong>$0</strong> los ingresos, gastos y el historial del turno actual. <br><br>
+                <span class="text-amber-400 font-medium">✓ Tu lista de precios editada y tus cajas disponibles se conservarán intactas.</span>
+            </p>
+            <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 w-full pt-3 border-t border-garage-800">
+                <button type="button" onclick="closeModal('confirm-shift-modal')" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-garage-800 hover:bg-garage-700 text-zinc-300 text-xs font-semibold transition text-center">Cancelar</button>
+                <button type="button" onclick="executeNewShift()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition text-center">Sí, Reiniciar Turno</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Registrar Trabajo Rápido -->
+    <div id="quick-job-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-garage-900 border border-garage-700 rounded-2xl w-full max-w-md mx-auto p-5 sm:p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between w-full border-b border-garage-800 pb-3 mb-4 shrink-0">
+                <h3 class="font-display text-lg font-bold text-white">Registrar Trabajo</h3>
+                <button type="button" onclick="closeModal('quick-job-modal')" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-garage-800 transition shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-col space-y-4 w-full">
+                <div class="w-full">
+                    <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Selecciona el Servicio Realizado</label>
+                    <select id="quick-job-select" onchange="updateQuickJobPreview()" class="w-full min-w-0 box-border bg-garage-950 border border-garage-700 focus:border-emerald-500 rounded-xl px-3.5 py-3 text-sm text-white font-semibold outline-none transition">
+                    </select>
+                </div>
+
+                <div id="quick-job-preview" class="bg-garage-950 border border-garage-800 rounded-xl p-3.5 text-xs space-y-1.5">
+                </div>
+
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 w-full pt-3 border-t border-garage-800">
+                    <button type="button" onclick="closeModal('quick-job-modal')" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-garage-800 hover:bg-garage-700 text-zinc-300 text-xs font-semibold transition text-center">Cancelar</button>
+                    <button type="button" onclick="submitQuickJob()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition text-center">Cobrar Trabajo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Ajustes, Exportar/Importar y Reset Total -->
+    <div id="backup-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-garage-900 border border-garage-700 rounded-2xl w-full max-w-md mx-auto p-5 sm:p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between w-full border-b border-garage-800 pb-3 mb-4 shrink-0">
+                <h3 class="font-display text-lg font-bold text-white">Ajustes y Respaldo de Datos</h3>
+                <button type="button" onclick="closeModal('backup-modal')" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-garage-800 transition shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-col space-y-4 w-full">
+                <div class="bg-garage-950 border border-garage-800 rounded-xl p-4 space-y-2.5">
+                    <h4 class="text-xs font-bold uppercase text-zinc-300">Copiar Respaldo (JSON)</h4>
+                    <p class="text-xs text-zinc-400 leading-relaxed">Copia tu configuración de precios y datos para guardarlos en Discord o notas.</p>
+                    <button type="button" onclick="copyBackupData()" class="w-full py-2.5 px-3 bg-garage-800 hover:bg-garage-700 text-white rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2 border border-garage-700">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Copiar Código de Respaldo</span>
+                    </button>
+                </div>
+
+                <div class="bg-garage-950 border border-garage-800 rounded-xl p-4 space-y-2.5">
+                    <h4 class="text-xs font-bold uppercase text-rose-400">Zona de Peligro</h4>
+                    <p class="text-xs text-zinc-400 leading-relaxed">Restaura la aplicación a los valores iniciales de fábrica (borra servicios personalizados).</p>
+                    <button type="button" onclick="factoryReset()" class="w-full py-2.5 px-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-xl text-xs font-semibold transition">
+                        Restaurar Valores de Fábrica
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lógica de la Aplicación -->
+    <script>
+        // Clave de almacenamiento limpia en localStorage para Automoción LS
+        const STORAGE_KEY = 'automocion_ls_taller_rp_v3';
+        const LEGACY_KEYS = ['automocion_ls_taller_rp_v2', 'taller_rp_manager_v1'];
+
+        // Estado inicial predeterminado con las reglas de Automoción LS
+        const defaultState = {
+            services: [
+                {
+                    id: 'srv-1',
+                    name: 'Reparación Auto',
+                    price: 7000,
+                    boxesNeeded: 1,
+                    note: 'Tarifa estándar autos (1 caja)'
+                },
+                {
+                    id: 'srv-2',
+                    name: 'Reparación Camioneta',
+                    price: 10000,
+                    boxesNeeded: 2,
+                    note: 'SUV / Pickups / 4x4 (2 cajas)'
+                },
+                {
+                    id: 'srv-3',
+                    name: 'Chapa y Pintura',
+                    price: 5000,
+                    boxesNeeded: 0,
+                    note: 'Precio base editable'
+                },
+                {
+                    id: 'srv-4',
+                    name: 'Full Tuning',
+                    price: 25000,
+                    boxesNeeded: 0,
+                    note: 'Precio base editable'
+                }
+            ],
+            packSize: 5,
+            packPrice: 5000,
+            boxesAvailable: 5,
+            totalSpentOnBoxes: 5000,
+            jobs: []
+        };
+
+        // Determina consumo de cajas por defecto según el nombre si no está definido
+        function inferBoxesNeeded(service) {
+            if (typeof service.boxesNeeded === 'number' && !isNaN(service.boxesNeeded)) {
+                return Math.max(0, Math.floor(Number(service.boxesNeeded)));
+            }
+            if (typeof service.boxesRequired === 'number' && !isNaN(service.boxesRequired)) {
+                return Math.max(0, Math.floor(Number(service.boxesRequired)));
+            }
+            const lowerName = String(service.name || '').toLowerCase();
+            if (lowerName.includes('camioneta')) return 2;
+            if (lowerName.includes('auto')) return 1;
+            return 0;
+        }
+
+        // Saneamiento estricto de tipos numéricos
+        function sanitizeState(raw) {
+            const base = JSON.parse(JSON.stringify(defaultState));
+            if (!raw || typeof raw !== 'object') return base;
+
+            const packSize = Math.max(1, Number(raw.packSize ?? raw.packConfig?.qty) || 5);
+            const packPrice = Math.max(0, Number(raw.packPrice ?? raw.packConfig?.cost) ?? 5000);
+            const boxesAvailable = Math.max(0, Number(raw.boxesAvailable ?? raw.stock) ?? 5);
+
+            const services = Array.isArray(raw.services) && raw.services.length > 0
+                ? raw.services.map((s, idx) => ({
+                    id: String(s.id || ('srv-' + idx + '-' + Date.now())),
+                    name: String(s.name || 'Servicio'),
+                    price: Math.max(0, Number(s.price) || 0),
+                    boxesNeeded: inferBoxesNeeded(s),
+                    note: String(s.note || '')
+                }))
+                : base.services;
+
+            let jobs = [];
+            let totalSpentOnBoxes = Number(raw.totalSpentOnBoxes);
+
+            if (Array.isArray(raw.jobs)) {
+                jobs = raw.jobs.map(j => ({
+                    id: String(j.id || ('job-' + Date.now())),
+                    entryType: j.entryType || 'job',
+                    serviceName: String(j.serviceName || j.title || 'Trabajo'),
+                    price: Math.max(0, Number(j.price ?? j.amount) || 0),
+                    boxesUsed: Number(j.boxesUsed) || 0,
+                    costOfBoxes: Math.max(0, Number(j.costOfBoxes) || 0),
+                    netProfit: Number(j.netProfit) || 0,
+                    timestamp: String(j.timestamp || '')
+                }));
+            } else if (Array.isArray(raw.history)) {
+                let migratedExpense = 0;
+                jobs = raw.history.map(h => {
+                    if (h.type === 'expense') {
+                        const amt = Math.max(0, Number(h.amount) || 0);
+                        migratedExpense += amt;
+                        return {
+                            id: String(h.id || ('mov-' + Date.now())),
+                            entryType: 'purchase',
+                            serviceName: String(h.title || 'Compra de Cajas'),
+                            price: amt,
+                            boxesUsed: Math.abs(Number(h.boxesDelta) || 0),
+                            costOfBoxes: amt,
+                            netProfit: -amt,
+                            timestamp: String(h.timestamp || '')
+                        };
+                    }
+                    const used = h.boxesDelta < 0 ? Math.abs(Number(h.boxesDelta)) : 0;
+                    const price = Math.max(0, Number(h.amount) || 0);
+                    const cost = used * Math.round(packPrice / packSize);
+                    return {
+                        id: String(h.id || ('job-' + Date.now())),
+                        entryType: 'job',
+                        serviceName: String(h.title || 'Trabajo'),
+                        price: price,
+                        boxesUsed: used,
+                        costOfBoxes: cost,
+                        netProfit: price - cost,
+                        timestamp: String(h.timestamp || '')
+                    };
+                });
+                if (isNaN(totalSpentOnBoxes)) totalSpentOnBoxes = migratedExpense;
+            }
+
+            if (isNaN(totalSpentOnBoxes)) {
+                totalSpentOnBoxes = 5000;
+            }
+
+            return {
+                services,
+                packSize,
+                packPrice,
+                boxesAvailable,
+                totalSpentOnBoxes: Math.max(0, totalSpentOnBoxes),
+                jobs
+            };
+        }
+
+        let state = loadState();
+
+        // Cargar datos desde localStorage con migración automática
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    return sanitizeState(JSON.parse(saved));
+                }
+                for (const oldKey of LEGACY_KEYS) {
+                    const legacy = localStorage.getItem(oldKey);
+                    if (legacy) {
+                        const migrated = sanitizeState(JSON.parse(legacy));
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+                        return migrated;
+                    }
+                }
+            } catch (e) {
+                console.error('Error cargando localStorage:', e);
+            }
+            return sanitizeState(defaultState);
+        }
+
+        // Guardar datos en localStorage
+        function saveState() {
+            try {
+                state = sanitizeState(state);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error('Error guardando en localStorage:', e);
+            }
+            renderAll();
+        }
+
+        // Formateador de moneda ($7.000)
+        function formatMoney(amount) {
+            const num = Number(amount) || 0;
+            return '$' + num.toLocaleString('es-AR');
+        }
+
+        // Calcular costo unitario por caja
+        function getUnitBoxCost() {
+            const size = Number(state.packSize) || 1;
+            const price = Number(state.packPrice) || 0;
+            return Math.round(price / size);
+        }
+
+        // Renderizar toda la interfaz
+        function renderAll() {
+            renderKPIs();
+            renderServices();
+            renderPackInfo();
+            renderHistory();
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        }
+
+        // Renderizar tarjetas superiores de resumen
+        function renderKPIs() {
+            let grossIncome = 0;
+            let consumedMaterialCost = 0;
+            let jobsCount = 0;
+            const unitCost = getUnitBoxCost();
+
+            state.jobs.forEach(item => {
+                if (item.entryType !== 'purchase') {
+                    grossIncome += Number(item.price) || 0;
+                    consumedMaterialCost += Number(item.costOfBoxes) || 0;
+                    jobsCount++;
+                }
+            });
+
+            const totalExpenses = Number(state.totalSpentOnBoxes) || 0;
+            const netProfit = grossIncome - totalExpenses;
+            const operationalProfit = grossIncome - consumedMaterialCost;
+
+            // Actualizar DOM
+            const netEl = document.getElementById('kpi-net-profit');
+            netEl.textContent = (netProfit < 0 ? '-' : '') + formatMoney(Math.abs(netProfit));
+            netEl.className = `font-display text-3xl font-bold tracking-tight ${netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            document.getElementById('kpi-profit-margin').textContent = `Ganancia s/ material usado: ${formatMoney(operationalProfit)}`;
+
+            document.getElementById('kpi-gross-income').textContent = formatMoney(grossIncome);
+            document.getElementById('kpi-jobs-count').textContent = `${jobsCount} ${jobsCount === 1 ? 'trabajo realizado' : 'trabajos realizados'}`;
+            
+            document.getElementById('kpi-expenses').textContent = formatMoney(totalExpenses);
+            document.getElementById('kpi-unit-cost-label').textContent = `Costo por caja: ${formatMoney(unitCost)}`;
+
+            // Stock de cajas disponibles
+            const stock = Number(state.boxesAvailable) || 0;
+            const stockEl = document.getElementById('kpi-stock');
+            const stockStatusEl = document.getElementById('kpi-stock-status');
+            const stockCard = document.getElementById('stock-card');
+            
+            stockEl.textContent = stock;
+
+            if (stock <= 0) {
+                stockEl.className = 'font-display text-3xl font-bold text-rose-400 tracking-tight';
+                stockStatusEl.textContent = '¡Sin cajas! Compra un pack para reparar';
+                stockStatusEl.className = 'text-xs text-rose-400 font-semibold mt-1';
+                stockCard.classList.add('border-rose-500/40');
+                stockCard.classList.remove('border-amber-500/40');
+            } else if (stock <= 2) {
+                stockEl.className = 'font-display text-3xl font-bold text-amber-400 tracking-tight';
+                stockStatusEl.textContent = stock === 2 ? 'Stock bajo (justo para 1 camioneta)' : 'Stock crítico (insuficiente p/ camioneta)';
+                stockStatusEl.className = 'text-xs text-amber-400 font-semibold mt-1';
+                stockCard.classList.add('border-amber-500/40');
+                stockCard.classList.remove('border-rose-500/40');
+            } else {
+                stockEl.className = 'font-display text-3xl font-bold text-white tracking-tight';
+                stockStatusEl.textContent = 'Listas para autos y camionetas';
+                stockStatusEl.className = 'text-xs text-sky-400 mt-1';
+                stockCard.classList.remove('border-rose-500/40', 'border-amber-500/40');
+            }
+        }
+
+        // Renderizar lista de precios editable
+        function renderServices() {
+            const container = document.getElementById('services-list');
+            const query = document.getElementById('service-search').value.toLowerCase().trim();
+
+            const filtered = state.services.filter(s => 
+                s.name.toLowerCase().includes(query) || 
+                (s.note && s.note.toLowerCase().includes(query))
+            );
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 px-4 border border-dashed border-garage-700 rounded-xl">
+                        <p class="text-sm text-zinc-400">No se encontraron servicios con "${escapeHTML(query)}".</p>
+                        <button type="button" onclick="openServiceModal()" class="mt-3 text-xs text-amber-400 hover:underline font-semibold">+ Crear nuevo servicio</button>
+                    </div>
+                `;
+                return;
+            }
+
+            const unitBoxCost = getUnitBoxCost();
+            const available = Number(state.boxesAvailable) || 0;
+
+            container.innerHTML = filtered.map(service => {
+                const price = Number(service.price) || 0;
+                const isPricePending = price === 0;
+                const boxes = Number(service.boxesNeeded) || 0;
+                const matCost = boxes * unitBoxCost;
+                const estProfit = price - matCost;
+                const hasEnoughStock = available >= boxes;
+
+                return `
+                <div class="group bg-garage-950/90 hover:bg-garage-800/70 border border-garage-700/80 hover:border-amber-500/40 rounded-xl p-4 transition-all flex flex-col gap-3">
+                    
+                    <!-- Fila superior: Nombre, badge de consumo y precio -->
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="space-y-1 flex-1 min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="font-semibold text-base text-white">${escapeHTML(service.name)}</h3>
+                                ${boxes > 0 ? `
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium ${hasEnoughStock ? 'bg-sky-500/10 text-sky-400 border-sky-500/20' : 'bg-rose-500/10 text-rose-400 border-rose-500/20'} border">
+                                        <i data-lucide="briefcase" class="w-3 h-3"></i> Consume ${boxes} ${boxes === 1 ? 'caja' : 'cajas'}
+                                    </span>
+                                ` : `
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-800 text-zinc-400 border border-zinc-700">
+                                        Sin cajas
+                                    </span>
+                                `}
+                            </div>
+
+                            <div class="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-400">
+                                ${service.note ? `<span>${escapeHTML(service.note)}</span>` : ''}
+                                ${!isPricePending ? `
+                                    <span class="text-emerald-400 font-semibold">
+                                        +${formatMoney(estProfit)} netos ${boxes > 0 ? `(mat. -${formatMoney(matCost)})` : ''}
+                                    </span>
+                                ` : '<span class="text-amber-400">Sin precio fijo</span>'}
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="openServiceModal('${service.id}')" class="text-right shrink-0 group/price" title="Editar precio">
+                            <span class="font-display text-xl font-bold ${isPricePending ? 'text-zinc-500' : 'text-amber-400'} group-hover/price:underline">
+                                ${isPricePending ? '$0' : formatMoney(price)}
+                            </span>
+                        </button>
+                    </div>
+
+                    <!-- Fila inferior: Botón grande táctil Cobrar Trabajo + Editar y Eliminar separados -->
+                    <div class="flex items-center gap-2 pt-2 border-t border-garage-800/90">
+                        <button type="button" onclick="registerJob('${service.id}')" class="flex-1 py-2.5 px-4 rounded-xl ${hasEnoughStock ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-emerald-500/10' : 'bg-garage-800 text-zinc-400 border border-rose-500/30 opacity-80'} active:scale-[0.98] font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md">
+                            <i data-lucide="check-circle-2" class="w-4 h-4 stroke-[2.5]"></i>
+                            <span>${hasEnoughStock ? 'Cobrar Trabajo' : `Faltan ${boxes - available} ${boxes - available === 1 ? 'caja' : 'cajas'}`}</span>
+                        </button>
+
+                        <button type="button" onclick="openServiceModal('${service.id}')" class="p-2.5 rounded-xl bg-garage-800 hover:bg-garage-700 text-zinc-300 hover:text-white border border-garage-700 transition shrink-0" title="Editar Servicio" aria-label="Editar Servicio">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+
+                        <button type="button" onclick="deleteService('${service.id}')" class="p-2.5 rounded-xl bg-garage-800 hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400 border border-garage-700 hover:border-rose-500/30 transition shrink-0" title="Eliminar Servicio" aria-label="Eliminar Servicio">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // Renderizar información de configuración de packs de cajas
+        function renderPackInfo() {
+            const qty = Number(state.packSize) || 5;
+            const cost = Number(state.packPrice) || 0;
+            const unit = getUnitBoxCost();
+            document.getElementById('pack-summary-text').textContent = `${qty} ${qty === 1 ? 'caja' : 'cajas'} por ${formatMoney(cost)}`;
+            document.getElementById('pack-unit-text').textContent = `${formatMoney(unit)} / caja`;
+            document.getElementById('btn-buy-pack-label').textContent = `+${qty} Cajas (${formatMoney(cost)})`;
+        }
+
+        // Renderizar historial de movimientos
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            const badge = document.getElementById('history-badge');
+            badge.textContent = `${state.jobs.length} mov.`;
+
+            if (state.jobs.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-10 px-4">
+                        <p class="text-xs text-zinc-500">Aún no hay movimientos registrados en este turno.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = state.jobs.map(item => {
+                const isPurchase = item.entryType === 'purchase';
+                const boxesUsed = Number(item.boxesUsed) || 0;
+                const price = Number(item.price) || 0;
+                const netProfit = Number(item.netProfit) || 0;
+
+                return `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-garage-950 border border-garage-800/90 hover:border-garage-700 transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${!isPurchase ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}">
+                            <i data-lucide="${!isPurchase ? 'wrench' : 'package-plus'}" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold text-white truncate">${escapeHTML(item.serviceName)}</p>
+                            <div class="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
+                                <span>${escapeHTML(item.timestamp)}</span>
+                                ${boxesUsed > 0 ? `
+                                    <span class="${isPurchase ? 'text-sky-400' : 'text-amber-400 font-medium'}">
+                                        (${isPurchase ? '+' : '-'}${boxesUsed} ${boxesUsed === 1 ? 'caja' : 'cajas'})
+                                    </span>
+                                ` : ''}
+                                ${!isPurchase ? `
+                                    <span class="text-emerald-400/90 font-medium">• Neta: +${formatMoney(netProfit)}</span>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="font-display text-sm font-bold ${!isPurchase ? 'text-emerald-400' : 'text-rose-400'}">
+                            ${!isPurchase ? '+' : '-'}${formatMoney(price)}
+                        </span>
+                        <button type="button" onclick="undoHistoryItem('${item.id}')" class="p-1.5 text-zinc-500 hover:text-rose-400 rounded-lg hover:bg-garage-800 transition" title="Deshacer / Eliminar registro">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== ACCIONES DE NEGOCIO ====================
+
+        // Registrar y cobrar un trabajo realizado (función única y definitiva)
+        function registerJob(serviceId) {
+            const service = state.services.find(s => s.id === serviceId);
+            if (!service) return;
+
+            const boxesNeeded = Number(service.boxesNeeded || 0);
+            const currentAvailable = Number(state.boxesAvailable || 0);
+            const jobPrice = Number(service.price || 0);
+
+            if (boxesNeeded > 0 && currentAvailable < boxesNeeded) {
+                showToast(
+                    `No hay suficientes cajas: "${service.name}" requiere ${boxesNeeded} ${boxesNeeded === 1 ? 'caja' : 'cajas'} y tienes ${currentAvailable} disponibles.`,
+                    'rose'
+                );
+                return;
+            }
+
+            const costPerBox = getUnitBoxCost();
+            const costOfBoxes = boxesNeeded * costPerBox;
+            const netProfit = jobPrice - costOfBoxes;
+
+            // Descontar exactamente las cajas requeridas
+            state.boxesAvailable = Math.max(0, currentAvailable - boxesNeeded);
+
+            // Agregar registro al inicio de state.jobs
+            state.jobs.unshift({
+                id: 'job-' + Date.now(),
+                entryType: 'job',
+                serviceName: service.name,
+                price: jobPrice,
+                boxesUsed: boxesNeeded,
+                costOfBoxes: costOfBoxes,
+                netProfit: netProfit,
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            });
+
+            saveState();
+
+            const boxDetail = boxesNeeded > 0 ? ` (-${boxesNeeded} ${boxesNeeded === 1 ? 'caja' : 'cajas'} | +${formatMoney(netProfit)} netos)` : '';
+            showToast(`Cobrado ${formatMoney(jobPrice)} — ${service.name}${boxDetail}`, 'emerald');
+        }
+
+        // Modal de acceso rápido para registrar trabajo desde el historial
+        function openQuickJobModal() {
+            const select = document.getElementById('quick-job-select');
+            select.innerHTML = state.services.map(s => {
+                const boxes = Number(s.boxesNeeded) || 0;
+                return `<option value="${s.id}">${escapeHTML(s.name)} — ${formatMoney(s.price)} (${boxes} ${boxes === 1 ? 'caja' : 'cajas'})</option>`;
+            }).join('');
+            updateQuickJobPreview();
+            openModal('quick-job-modal');
+        }
+
+        function updateQuickJobPreview() {
+            const serviceId = document.getElementById('quick-job-select').value;
+            const service = state.services.find(s => s.id === serviceId);
+            const preview = document.getElementById('quick-job-preview');
+            if (!service || !preview) return;
+
+            const boxes = Number(service.boxesNeeded) || 0;
+            const available = Number(state.boxesAvailable) || 0;
+            const matCost = boxes * getUnitBoxCost();
+            const net = (Number(service.price) || 0) - matCost;
+            const enough = available >= boxes;
+
+            preview.innerHTML = `
+                <div class="flex justify-between text-zinc-300">
+                    <span>Cajas a descontar:</span>
+                    <span class="font-bold ${enough ? 'text-sky-400' : 'text-rose-400'}">${boxes} ${boxes === 1 ? 'caja' : 'cajas'} (Disp: ${available})</span>
+                </div>
+                <div class="flex justify-between text-zinc-300">
+                    <span>Ganancia neta estimada:</span>
+                    <span class="font-bold text-emerald-400">+${formatMoney(net)}</span>
+                </div>
+            `;
+        }
+
+        function submitQuickJob() {
+            const serviceId = document.getElementById('quick-job-select').value;
+            closeModal('quick-job-modal');
+            registerJob(serviceId);
+        }
+
+        // Comprar pack predeterminado de cajas
+        function buyPackDefault() {
+            const qty = Number(state.packSize) || 5;
+            const cost = Number(state.packPrice) || 0;
+            state.boxesAvailable = (Number(state.boxesAvailable) || 0) + qty;
+            state.totalSpentOnBoxes = (Number(state.totalSpentOnBoxes) || 0) + cost;
+
+            state.jobs.unshift({
+                id: 'mov-' + Date.now(),
+                entryType: 'purchase',
+                serviceName: `Compra Pack (${qty} Cajas)`,
+                price: cost,
+                boxesUsed: qty,
+                costOfBoxes: cost,
+                netProfit: -cost,
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            });
+
+            saveState();
+            showToast(`Compraste ${qty} cajas por ${formatMoney(cost)}`, 'sky');
+        }
+
+        // Ajuste manual de stock sin afectar dinero
+        function adjustStockOnly(delta) {
+            const current = Number(state.boxesAvailable) || 0;
+            if (current + delta < 0) {
+                showToast('El stock no puede ser menor a 0.', 'rose');
+                return;
+            }
+            state.boxesAvailable = current + delta;
+            saveState();
+            showToast(`Inventario actualizado: ${state.boxesAvailable} cajas`, 'sky');
+        }
+
+        // Deshacer un movimiento del historial
+        function undoHistoryItem(id) {
+            const index = state.jobs.findIndex(item => item.id === id);
+            if (index === -1) return;
+
+            const item = state.jobs[index];
+            const boxes = Number(item.boxesUsed) || 0;
+
+            if (item.entryType === 'purchase') {
+                state.boxesAvailable = Math.max(0, (Number(state.boxesAvailable) || 0) - boxes);
+                state.totalSpentOnBoxes = Math.max(0, (Number(state.totalSpentOnBoxes) || 0) - (Number(item.price) || 0));
+            } else {
+                state.boxesAvailable = (Number(state.boxesAvailable) || 0) + boxes;
+            }
+
+            state.jobs.splice(index, 1);
+            saveState();
+            showToast('Registro eliminado y balance ajustado', 'amber');
+        }
+
+        // ==================== GESTIÓN DE MODALES ====================
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // Abrir modal para crear o editar servicio
+        function openServiceModal(serviceId = null) {
+            const titleEl = document.getElementById('service-modal-title');
+            const idInput = document.getElementById('service-id');
+            const nameInput = document.getElementById('service-name');
+            const priceInput = document.getElementById('service-price');
+            const boxesInput = document.getElementById('service-boxes');
+            const noteInput = document.getElementById('service-note');
+
+            if (serviceId) {
+                const srv = state.services.find(s => s.id === serviceId);
+                if (!srv) return;
+                titleEl.textContent = 'Editar Servicio';
+                idInput.value = srv.id;
+                nameInput.value = srv.name;
+                priceInput.value = Number(srv.price) || 0;
+                boxesInput.value = Number(srv.boxesNeeded) || 0;
+                noteInput.value = srv.note || '';
+            } else {
+                titleEl.textContent = 'Agregar Nuevo Servicio';
+                idInput.value = '';
+                nameInput.value = '';
+                priceInput.value = '';
+                boxesInput.value = 1;
+                noteInput.value = '';
+            }
+
+            openModal('service-modal');
+            setTimeout(() => nameInput.focus(), 50);
+        }
+
+        // Guardar servicio nuevo o editado
+        function saveService(e) {
+            e.preventDefault();
+            const id = document.getElementById('service-id').value;
+            const name = document.getElementById('service-name').value.trim();
+            const price = Math.max(0, Number(document.getElementById('service-price').value) || 0);
+            const boxesNeeded = Math.max(0, Math.floor(Number(document.getElementById('service-boxes').value) || 0));
+            const note = document.getElementById('service-note').value.trim();
+
+            if (!name) return;
+
+            if (id) {
+                const idx = state.services.findIndex(s => s.id === id);
+                if (idx !== -1) {
+                    state.services[idx] = { ...state.services[idx], name, price, boxesNeeded, note };
+                    showToast(`Servicio "${name}" actualizado`, 'emerald');
+                }
+            } else {
+                state.services.push({
+                    id: 'srv-' + Date.now(),
+                    name,
+                    price,
+                    boxesNeeded,
+                    note
+                });
+                showToast(`Servicio "${name}" agregado`, 'emerald');
+            }
+
+            closeModal('service-modal');
+            saveState();
+        }
+
+        // Eliminar servicio de la lista
+        function deleteService(id) {
+            const srv = state.services.find(s => s.id === id);
+            if (!srv) return;
+            state.services = state.services.filter(s => s.id !== id);
+            saveState();
+            showToast(`Servicio "${srv.name}" eliminado`, 'rose');
+        }
+
+        // Configurar Pack de Cajas
+        function openPackConfigModal() {
+            const qtyInput = document.getElementById('config-pack-qty');
+            const costInput = document.getElementById('config-pack-cost');
+            qtyInput.value = Number(state.packSize) || 5;
+            costInput.value = Number(state.packPrice) || 0;
+
+            const updatePreview = () => {
+                const q = Number(qtyInput.value) || 1;
+                const c = Number(costInput.value) || 0;
+                document.getElementById('preview-unit-cost').textContent = formatMoney(Math.round(c / q));
+            };
+
+            qtyInput.oninput = updatePreview;
+            costInput.oninput = updatePreview;
+            updatePreview();
+
+            openModal('pack-config-modal');
+        }
+
+        function savePackConfig(e) {
+            e.preventDefault();
+            const qty = Math.max(1, Number(document.getElementById('config-pack-qty').value) || 5);
+            const cost = Math.max(0, Number(document.getElementById('config-pack-cost').value) || 0);
+
+            state.packSize = qty;
+            state.packPrice = cost;
+            closeModal('pack-config-modal');
+            saveState();
+            showToast('Tarifa de cajas actualizada', 'emerald');
+        }
+
+        // Compra personalizada de cajas
+        function openCustomStockModal() {
+            document.getElementById('custom-stock-qty').value = Number(state.packSize) || 5;
+            document.getElementById('custom-stock-cost').value = Number(state.packPrice) || 0;
+            openModal('custom-stock-modal');
+        }
+
+        function updateCustomStockCostPreview() {
+            const qty = Number(document.getElementById('custom-stock-qty').value) || 0;
+            const unit = getUnitBoxCost();
+            document.getElementById('custom-stock-cost').value = qty * unit;
+        }
+
+        function submitCustomStock(e) {
+            e.preventDefault();
+            const qty = Math.max(1, Number(document.getElementById('custom-stock-qty').value) || 1);
+            const cost = Math.max(0, Number(document.getElementById('custom-stock-cost').value) || 0);
+
+            state.boxesAvailable = (Number(state.boxesAvailable) || 0) + qty;
+            state.totalSpentOnBoxes = (Number(state.totalSpentOnBoxes) || 0) + cost;
+
+            state.jobs.unshift({
+                id: 'mov-' + Date.now(),
+                entryType: 'purchase',
+                serviceName: `Reposición (${qty} Cajas)`,
+                price: cost,
+                boxesUsed: qty,
+                costOfBoxes: cost,
+                netProfit: -cost,
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            });
+
+            closeModal('custom-stock-modal');
+            saveState();
+            showToast(`+${qty} cajas añadidas al inventario`, 'sky');
+        }
+
+        // Nuevo Turno
+        function confirmNewShift() {
+            openModal('confirm-shift-modal');
+        }
+
+        function executeNewShift() {
+            state.jobs = [];
+            state.totalSpentOnBoxes = 0;
+            closeModal('confirm-shift-modal');
+            saveState();
+            showToast('¡Nuevo turno iniciado! Contadores en $0', 'emerald');
+        }
+
+        // Respaldo y Reset
+        function openBackupModal() {
+            openModal('backup-modal');
+        }
+
+        function copyBackupData() {
+            const textArea = document.createElement('textarea');
+            textArea.value = JSON.stringify(state);
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Respaldo copiado al portapapeles', 'emerald');
+            } catch (err) {
+                showToast('No se pudo copiar el respaldo', 'rose');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function factoryReset() {
+            localStorage.removeItem(STORAGE_KEY);
+            LEGACY_KEYS.forEach(k => localStorage.removeItem(k));
+            state = sanitizeState(defaultState);
+            closeModal('backup-modal');
+            saveState();
+            showToast('Aplicación restaurada a valores iniciales', 'amber');
+        }
+
+        // Utilidad para escapar HTML
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Sistema de Notificaciones Toast
+        function showToast(message, color = 'emerald') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colors = {
+                emerald: 'bg-garage-900 border-emerald-500/50 text-emerald-300',
+                amber: 'bg-garage-900 border-amber-500/50 text-amber-300',
+                rose: 'bg-garage-900 border-rose-500/50 text-rose-300',
+                sky: 'bg-garage-900 border-sky-500/50 text-sky-300'
+            };
+
+            toast.className = `toast-enter pointer-events-auto border ${colors[color] || colors.emerald} px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold flex items-center justify-between gap-3 backdrop-blur-md`;
+            toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2800);
+        }
+
+        // Inicializar aplicación al cargar
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+        });
+    </script>
+</body>
+</html>
